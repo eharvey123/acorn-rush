@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Acorn Rush — 3D WebGPU Squirrel Game</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-mount"></div>
+
+      <!-- In-Game HUD -->
+      <div id="hud" class="hidden">
+        <div class="hud-top-left">
+          <div class="panel leaderboard-panel">
+            <div class="panel-title">AUTUMN HOARD</div>
+            <div id="leaderboard-list" class="leaderboard-list"></div>
+          </div>
+        </div>
+
+        <div class="hud-top-center">
+          <div id="timer-box" class="panel timer-box">
+            <span class="timer-label">TIME LEFT</span>
+            <span id="timer-value" class="timer-value">3:00</span>
+          </div>
+          <div id="nest-compass" class="panel compass-pill">
+            <span id="compass-arrow" class="compass-arrow">▲</span>
+            <span id="compass-text">Your Nest · 14m</span>
+          </div>
+          <div id="event-banner" class="event-banner hidden"></div>
+        </div>
+
+        <div class="hud-top-right">
+          <div id="renderer-badge" class="panel badge-pill">
+            <span class="status-dot"></span>
+            <span id="renderer-label">Initializing WebGPU…</span>
+          </div>
+          <div class="quick-btns">
+            <button id="mute-btn" class="icon-btn" title="Toggle Sound (M)">🔊</button>
+            <button id="help-btn" class="icon-btn" title="Toggle Controls (H)">?</button>
+          </div>
+        </div>
+
+        <div id="crosshair" class="crosshair"></div>
+        <div id="floating-feedback" class="floating-feedback"></div>
+
+        <div class="hud-bottom-left">
+          <div class="panel status-panel">
+            <div class="status-row">
+              <span id="move-state-pill" class="state-pill">SCURRYING</span>
+              <span id="chatter-pill" class="chatter-pill">F / RMB: Chatter Ready</span>
+            </div>
+            <div class="stamina-wrap">
+              <span class="bar-label">SPRINT</span>
+              <div class="stamina-track">
+                <div id="stamina-fill" class="stamina-fill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-bottom-center">
+          <div id="context-prompt" class="context-prompt hidden"></div>
+          <div id="controls-bar" class="panel controls-bar">
+            <span><kbd>WASD</kbd> Move &amp; Climb</span>
+            <span><kbd>Shift</kbd> Sprint</span>
+            <span><kbd>Space</kbd> Jump / Tree Leap / Hold Glide</span>
+            <span><kbd>F</kbd> or <kbd>RMB</kbd> Spook Rival</span>
+            <span><kbd>Esc</kbd> Pause</span>
+          </div>
+        </div>
+
+        <div class="hud-bottom-right">
+          <div class="panel pouch-panel">
+            <div class="pouch-header">
+              <span class="panel-title">CHEEK POUCH</span>
+              <span id="pouch-count" class="pouch-count">0 / 5</span>
+            </div>
+            <div id="pouch-slots" class="pouch-slots"></div>
+            <div class="stash-row">
+              <span>NEST STASH</span>
+              <strong id="stash-score">0 pts</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Title Overlay -->
+      <div id="title-screen" class="overlay">
+        <div class="modal title-modal">
+          <div class="title-eyebrow">
+            <span id="title-gpu-pill" class="gpu-chip">WebGPU 3D</span>
+            <span>FIRST-PERSON SQUIRREL COMPETITION</span>
+          </div>
+          <h1 class="game-title">Acorn Rush</h1>
+          <p class="game-subtitle">
+            Scamper through a sunlit rural autumn backyard, stuff your cheeks with acorns &amp;
+            walnuts, scramble up towering oaks, and squirrel your haul away in your nest before
+            rival squirrels out-stash you!
+          </p>
+
+          <div class="tips-grid">
+            <div class="tip-card">
+              <div class="tip-icon">🌰</div>
+              <div>
+                <strong>Forage &amp; Fill Cheeks</strong>
+                <p>Acorn (1) · Hazelnut (2) · Walnut (3) · Golden Acorn (5). Carry up to 5 at once!</p>
+              </div>
+            </div>
+            <div class="tip-card">
+              <div class="tip-icon">🌳</div>
+              <div>
+                <strong>Climb &amp; Glide</strong>
+                <p>Run into any tree trunk or porch post to climb! Press <kbd>Space</kbd> to tree-leap &amp; hold to tail-glide.</p>
+              </div>
+            </div>
+            <div class="tip-card">
+              <div class="tip-icon">🐿️</div>
+              <div>
+                <strong>Outsmart Rivals</strong>
+                <p>Stash 4+ nuts for <em>Zoomies</em>! Press <kbd>F</kbd> or Right-Click near rivals to spook them into dropping nuts.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="duration-row">
+            <span class="duration-label">Round Length:</span>
+            <div class="duration-group">
+              <button class="dur-btn" data-seconds="120">2 Min</button>
+              <button class="dur-btn active" data-seconds="180">3 Min</button>
+              <button class="dur-btn" data-seconds="300">5 Min</button>
+            </div>
+          </div>
+
+          <button id="start-btn" class="primary-btn">Start Foraging</button>
+          <p class="hint-sub">Click locks the mouse for first-person look · Press <kbd>Esc</kbd> anytime to pause</p>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pause-screen" class="overlay hidden">
+        <div class="modal pause-modal">
+          <h2>Paused in the Backyard</h2>
+          <p class="pause-sub">Your squirrel is catching its breath. Click Resume to lock mouse &amp; continue!</p>
+          <div class="pause-controls">
+            <div><kbd>W A S D</kbd> Scurry on lawn, branches, fence rails &amp; climb tree trunks</div>
+            <div><kbd>Mouse</kbd> Look around (or <kbd>Arrow Keys</kbd>)</div>
+            <div><kbd>Shift</kbd> Sprint · <kbd>Space</kbd> Jump / Tree Leap / Hold mid-air to Glide</div>
+            <div><kbd>F</kbd> / <kbd>Right-Click</kbd> Squirrel Chatter (spooks nearby rivals!)</div>
+            <div><kbd>M</kbd> Mute Audio · <kbd>H</kbd> Toggle Controls Bar</div>
+          </div>
+          <div class="modal-actions">
+            <button id="resume-btn" class="primary-btn">Resume Foraging</button>
+            <button id="restart-btn" class="secondary-btn">Restart Round</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- End of Round Results Podium -->
+      <div id="results-screen" class="overlay hidden">
+        <div class="modal results-modal">
+          <div id="results-badge" class="results-badge">AUTUMN CHAMPION</div>
+          <h2 id="results-title">You Ruled the Backyard!</h2>
+          <p id="results-subtitle" class="pause-sub"></p>
+
+          <div id="results-standings" class="results-standings"></div>
+          <div id="results-breakdown" class="results-breakdown"></div>
+
+          <div class="modal-actions">
+            <button id="play-again-btn" class="primary-btn">Play Another Round</button>
+            <button id="back-title-btn" class="secondary-btn">Change Length</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
